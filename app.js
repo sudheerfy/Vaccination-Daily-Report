@@ -562,7 +562,7 @@ function renderAll() {
   setReportVisible(true);
 
   // Header
-  document.getElementById('hdrFacility').textContent = `${facility} • ${d.sessionSite} • Session: ${d.sessionDateLabel}`;
+  document.getElementById('hdrFacility').textContent = `${facility} • ${d.sessionSite}`;
 
   // Nav Badges
   document.getElementById('navBadgeMaster').textContent = d.totalBeneficiaries;
