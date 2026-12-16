@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1c39" />
+  <title>U-WIN Daily Vaccination Tracker | UIP Beneficiary &amp; Due Report</title>
+  <meta name="description" content="Mobile-friendly U-WIN Daily Vaccination Report &amp; Follow-Up Tracker for ANM and ASHA workers. Upload U-WIN Excel (.xlsx) exports to calculate inclusive age, 28-day next due doses, delayed UIP catch-up schedules, ASHA calling lists, and A4 landscape PDF reports." />
+  <meta name="keywords" content="U-WIN, Universal Immunization Programme, UIP, NHM, Vaccination Daily Report, ANM, ASHA Calling Sheet, 28 Day Due Tracker, Delayed Vaccination Catch-Up, Vaccinated Beneficiary List, Excel to PDF, Immunization Monitoring" />
+  <meta name="author" content="U-WIN Field Reporting System" />
+  <meta name="robots" content="index, follow" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="U-WIN Tracker" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="U-WIN Daily Vaccination Tracker" />
+  <meta property="og:description" content="Analyze U-WIN Vaccinated Beneficiary Excel (.xlsx) exports directly on mobile: 28-day follow-ups, ASHA calling queue, UIP delay tracker &amp; A4 landscape PDF export." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="U-WIN Daily Vaccination Tracker" />
+  <meta name="twitter:description" content="Client-side U-WIN Excel analyzer for ANM &amp; ASHA workers with 28-day due alerts, delayed catch-up tracker, and A4 PDF report export." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- SheetJS for client-side U-WIN .xlsx parsing & jsPDF for A4 Landscape PDF export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Header -->
+    <header class="app-header">
+      <div class="header-top-row">
+        <div class="brand-block">
+          <span class="mission-tag">U-WIN • NHM UTTAR PRADESH</span>
+          <h1 class="app-title">Vaccination Daily Report</h1>
+          <p class="facility-line" id="hdrFacility">Upload U-WIN Excel (.xlsx) to analyze</p>
+        </div>
+        <input type="file" id="excelUploadInput" accept=".xlsx,.xls" hidden />
+      </div>
+      <div class="saffron-bar"></div>
+    </header>
+
+    <!-- Upload / Status Toast -->
+    <div id="statusBanner" class="status-banner hidden" role="status">
+      <span id="statusBannerText"></span>
+      <div class="banner-actions">
+        <label for="excelUploadInput" id="uploadNewBannerBtn" class="link-btn hidden">Upload New</label>
+        <button type="button" id="clearReportBtn" class="link-btn hidden">Clear</button>
+      </div>
+    </div>
+
+    <!-- Upload Gate (Shown until user uploads a U-WIN Excel file) -->
+    <section id="uploadGate" class="upload-gate" aria-label="Upload U-WIN Excel File">
+      <div class="upload-card">
+        <div class="upload-icon-circle">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>
+        </div>
+        <h2>Upload U-WIN Excel Report</h2>
+        <p class="upload-desc">
+          U-WIN पोर्टल से डाउनलोड की गई <strong>VaccinatedBeneficieryList-*.xlsx</strong> फ़ाइल चुनें। सारा डेटा केवल आपके मोबाइल/ब्राउज़र में ही प्रोसेस होगा।
+        </p>
+
+        <label class="primary-upload-cta" for="excelUploadInput">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Select .xlsx File</span>
+        </label>
+
+        <div class="upload-features">
+          <div class="uf-item"><strong>1. Executive Dashboard:</strong> KPIs, Antigen doses &amp; Alerts</div>
+          <div class="uf-item"><strong>2. Master List:</strong> Inclusive Age (DOB=Day 1) &amp; 28-Day Due</div>
+          <div class="uf-item"><strong>3. ASHA Call Queue:</strong> One-tap Call &amp; WhatsApp Alert</div>
+          <div class="uf-item"><strong>4. Delayed Tracker:</strong> UIP Catch-up priority ranking</div>
+        </div>
+
+        <p class="privacy-note">
+          No beneficiary data is stored or preloaded on the server. Upload fresh Excel each session.
+        </p>
+      </div>
+    </section>
+
+    <!-- Main Scrollable Content (Hidden until Excel is uploaded) -->
+    <main id="reportWorkspace" class="app-main hidden">
+      <!-- TAB 1: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-panel active" aria-label="Dashboard Overview">
+        <!-- Session Info Card -->
+        <div class="section-header">
+          <h2>1. Session &amp; Facility Summary</h2>
+        </div>
+        <div class="info-grid-card" id="sessionInfoGrid"></div>
+
+        <!-- 6 KPI Cards (2x3 Mobile Grid) -->
+        <div class="section-header">
+          <h2>2. Executive Metrics</h2>
+          <button type="button" class="mini-action-btn" id="exportPdfBtn">Export PDF</button>
+        </div>
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <!-- Operational Alerts -->
+        <div class="section-header">
+          <h2>3. Field Directives &amp; Alerts</h2>
+        </div>
+        <div class="alerts-stack" id="alertsStack"></div>
+
+        <!-- Vaccine Consumption Breakdown -->
+        <div class="section-header">
+          <h2>4. Antigen Consumption</h2>
+          <span class="muted-count" id="antigenCountLabel">0 Antigens</span>
+        </div>
+        <div class="card-list" id="antigenBreakdownList"></div>
+
+        <!-- Demographic & Verification Integrity -->
+        <div class="section-header">
+          <h2>5. Data Integrity &amp; Demographics</h2>
+        </div>
+        <div class="integrity-card" id="integrityCard"></div>
+      </section>
+
+      <!-- TAB 2: BENEFICIARIES -->
+      <section id="tab-beneficiaries" class="tab-panel" aria-label="Master Beneficiary List">
+        <div class="sticky-controls">
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="searchBeneficiary" placeholder="Search name, guardian, mobile, vaccine..." />
+          </div>
+          <div class="filter-chips" id="beneficiaryFilters">
+            <button type="button" class="chip active" data-filter="all">All</button>
+            <button type="button" class="chip" data-filter="immediate">28-Day Due</button>
+            <button type="button" class="chip" data-filter="Infant">Infant</button>
+            <button type="button" class="chip" data-filter="Children">Children</button>
+            <button type="button" class="chip" data-filter="Pregnant Woman">Pregnant</button>
+          </div>
+        </div>
+        <div class="list-summary-bar" id="beneficiaryListSummary"></div>
+        <div class="cards-stack" id="beneficiaryCards"></div>
+      </section>
+
+      <!-- TAB 3: ASHA CALLING SHEET -->
+      <section id="tab-asha" class="tab-panel" aria-label="ASHA Field Calling Sheet">
+        <div class="section-header">
+          <h2>ASHA Calling &amp; Mobilization</h2>
+          <span class="badge-red" id="ashaTargetDateBadge">Target: -</span>
+        </div>
+        <div class="filter-chips asha-filter-row" id="ashaFilters">
+          <button type="button" class="chip active" data-asha-filter="immediate">Immediate 28D Due</button>
+          <button type="button" class="chip" data-asha-filter="all">All Beneficiaries</button>
+        </div>
+        <div class="cards-stack" id="ashaCards"></div>
+      </section>
+
+      <!-- TAB 4: DELAYED TRACKER -->
+      <section id="tab-delayed" class="tab-panel" aria-label="Delayed Vaccination Tracker">
+        <div class="section-header">
+          <h2>Delayed &amp; Catch-Up Tracker</h2>
+          <span class="muted-count">UIP Standard Age</span>
+        </div>
+        <div class="delay-kpi-grid" id="delayKpiGrid"></div>
+        <div class="cards-stack" id="delayedCards"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Sticky Mobile Navigation (Hidden until Excel is uploaded) -->
+    <nav id="bottomNav" class="bottom-nav hidden" aria-label="Primary Navigation">
+      <button type="button" class="nav-btn active" data-tab="dashboard">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span>Overview</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="beneficiaries">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Master</span>
+        <em class="nav-badge" id="navBadgeMaster">0</em>
+      </button>
+      <button type="button" class="nav-btn" data-tab="asha">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <span>ASHA Call</span>
+        <em class="nav-badge nav-badge-red" id="navBadgeAsha">0</em>
+      </button>
+      <button type="button" class="nav-btn" data-tab="delayed">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>Delayed</span>
+        <em class="nav-badge nav-badge-amber" id="navBadgeDelayed">0</em>
+      </button>
+    </nav>
+  </div>
+</body>
+</html>
